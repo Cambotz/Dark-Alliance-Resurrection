@@ -13,7 +13,7 @@ Dark Alliance Resurrection is a fan project that restores multiplayer. The mod i
 - A version check, so mismatched installs tell you instead of failing
 
 > Unofficial fan project. Not made by, endorsed by or connected with Wizards of the Coast, Tuque Games
-> or the game's publishers. You need your own copy of the game (Steam version).
+> or the game's publishers. You need your own copy of the game (Steam version)("other"versions may work, not tested).
 
 ## Install
 

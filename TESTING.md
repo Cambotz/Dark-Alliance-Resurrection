@@ -4,7 +4,7 @@ Thanks for helping test! This takes about 10 minutes to set up, then you just pl
 
 ## 1. Install
 
-1. You need *Dungeons & Dragons: Dark Alliance* on **Steam**, and you should have started it at least once.
+1. You need *Dungeons & Dragons: Dark Alliance* on **Steam**("other"may work,untested), and you should have started it at least once.
 2. Download `DATools-Setup-<version>.exe` from the project's GitHub **Releases** page.
 3. Close the game, then run the installer.
    - If Windows says **"Windows protected your PC"**: click **More info**, then **Run anyway**.

@@ -1,0 +1,10 @@
+# build output - the installer goes to GitHub Releases, not into the repo
+installer/payload/
+installer/tools/
+installer/*.exe
+installer/*.sha256
+third_party/
+build/
+*.dll
+*.exe
+*.log

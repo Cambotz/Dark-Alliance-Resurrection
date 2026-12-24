@@ -1,0 +1,2 @@
+; DATools install - DATools loads through its own enabled.txt
+Keybinds : 0

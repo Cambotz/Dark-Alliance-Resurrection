@@ -755,6 +755,47 @@ __declspec(dllexport) int da_bridge_start(void *L) {
 }
 __declspec(dllexport) int da_bridge_stop(void *L) { (void)L; bridgeStop("asked by the mod"); return 0; }
 
+// 25 Dec 09:23 (approved): UPDATE CHECK. One HTTPS request to GitHub's public API for the newest release
+// of the project (pre-releases included), in the background. Writes "tag|ok" or "|error <n>" to
+// update_latest.txt for the mod to compare with its own version. No data is sent beyond the request itself.
+#include <winhttp.h>
+static DWORD WINAPI updateThread(LPVOID p) {
+  (void)p;
+  char out[MAX_PATH]; snprintf(out, sizeof out, "%supdate_latest.txt", g_dir);
+  char tag[64] = ""; DWORD err = 0;
+  HINTERNET s = WinHttpOpen(L"DATools-update-check", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+  HINTERNET c = NULL, r = NULL;
+  if (s) { WinHttpSetTimeouts(s, 5000, 5000, 8000, 8000); c = WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0); }
+  if (c) r = WinHttpOpenRequest(c, L"GET", L"/repos/Cambotz/Dark-Alliance-Resurrection/releases?per_page=1", NULL,
+                                WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+  if (r && WinHttpAddRequestHeaders(r, L"Accept: application/vnd.github+json\r\n", (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD)
+        && WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
+        && WinHttpReceiveResponse(r, NULL)) {
+    static char body[65536]; DWORD total = 0, got = 0;
+    while (total < sizeof body - 1 && WinHttpReadData(r, body + total, (DWORD)(sizeof body - 1 - total), &got) && got > 0) total += got;
+    body[total] = 0;
+    char *t = strstr(body, "\"tag_name\"");
+    if (t) { t = strchr(t + 10, '"'); if (t) { t++; int i = 0; while (*t && *t != '"' && i < (int)sizeof tag - 1) tag[i++] = *t++; tag[i] = 0; } }
+    if (!tag[0]) err = 1;   // no releases yet, or an unexpected answer
+  } else err = GetLastError() ? GetLastError() : 2;
+  if (r) WinHttpCloseHandle(r);
+  if (c) WinHttpCloseHandle(c);
+  if (s) WinHttpCloseHandle(s);
+  for (char *q = tag; *q; q++) if (!((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || *q == '.' || *q == '-' || *q == '_')) *q = '_';
+  FILE *f = fopen(out, "w");
+  if (f) { if (tag[0]) fprintf(f, "%s|ok\n", tag); else fprintf(f, "|error %lu\n", err); fclose(f); }
+  dlog("[update] newest release on GitHub: %s", tag[0] ? tag : "(none)");
+  return 0;
+}
+__declspec(dllexport) int da_update_check(void *L) {
+  (void)L;
+  static volatile LONG started = 0;
+  if (InterlockedExchange(&started, 1)) return 0;   // once per game start
+  HANDLE h = CreateThread(NULL, 0, updateThread, NULL, 0, NULL);
+  if (h) CloseHandle(h);
+  return 0;
+}
+
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) {
   (void)r;
   if (reason == DLL_PROCESS_ATTACH) {

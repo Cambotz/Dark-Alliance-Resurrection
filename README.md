@@ -28,6 +28,9 @@ certificate: click **More info**, then **Run anyway**. You can check your downlo
 
 Everyone you play with needs the same DATools version.
 
+**Updates:** at start-up DATools asks GitHub once for the newest release; if there is a newer version, the
+main menu says so. (That one request to GitHub is all it sends.)
+
 ## How to play
 
 | | |
@@ -41,6 +44,9 @@ Status: 2 players online and on LAN are tested; 3-4 player online and 3-4 player
 built and waiting on tests. Steam version only for now.
 
 ## Troubleshooting
+
+Testing a preview? See **[TESTING.md](TESTING.md)** for what to try and what to send.
+
 
 Logs (inside `...\steamapps\common\DarkAlliance\WindowsNoEditor\CotH\Binaries\Win64`):
 - `ue4ss\UE4SS.log` - the mod

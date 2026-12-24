@@ -25,5 +25,6 @@ First build for friends to test.
 - HUD layouts for 3 and 4 players (waiting on tests with real controllers)
 
 **Other**
-- The main menu's "servers were shut down" notice now says multiplayer is back
+- The main menu's "servers were shut down" notice now says multiplayer is back, and tells you when a newer
+  DATools version is out on GitHub
 - Windows installer: finds the game on any drive, backs up saves first, clean uninstall

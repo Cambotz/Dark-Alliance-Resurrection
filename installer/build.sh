@@ -13,7 +13,7 @@ VER=$(grep -m1 '^DATOOLS_VERSION = "' src/mod/Scripts/main.lua | sed 's/.*"\(.*\
 for f in dwmapi.dll UE4SS.dll LICENSE UEHelpers.lua; do [ -f third_party/ue4ss/$f ] || { echo "missing third_party/ue4ss/$f"; exit 1; }; done
 [ -f build/DABridge.exe ] || { echo "missing build/DABridge.exe (src/bridge/BUILD.md)"; exit 1; }
 mkdir -p build
-x86_64-w64-mingw32-gcc -O2 -shared src/splitview/DASplitView.c -o build/DASplitView.dll -lws2_32 -liphlpapi -lversion
+x86_64-w64-mingw32-gcc -O2 -shared src/splitview/DASplitView.c -o build/DASplitView.dll -lws2_32 -liphlpapi -lversion -lwinhttp
 x86_64-w64-mingw32-gcc -O2 -s installer/DAFind.c -o build/DAFind.exe
 P=installer/payload/Win64; rm -rf installer/payload installer/tools
 mkdir -p $P/ue4ss/Mods/DATools/Scripts $P/ue4ss/Mods/DATools/bridge $P/ue4ss/Mods/shared/UEHelpers installer/tools

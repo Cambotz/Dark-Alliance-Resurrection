@@ -15728,7 +15728,13 @@ end
 MENU_NEWS = true
 DA_NEWS_TEXT = "MULTIPLAYER IS BACK!\nDATools %s is running - online co-op with game codes, home-network play and couch co-op."
 DA_news = DA_news or { misses = 0 }
-function DA_newsText() return string.format(DA_NEWS_TEXT, DATOOLS_VERSION or "") end
+function DA_newsText()
+  local t = string.format(DA_NEWS_TEXT, DATOOLS_VERSION or "")
+  if DA_update and DA_update.newer then
+    t = t .. string.format("\nNEW VERSION %s AVAILABLE - github.com/Cambotz/Dark-Alliance-Resurrection", DA_update.newer)
+  end
+  return t
+end
 function DA_newsTick(force)
   if not MENU_NEWS then return end
   local st = DA_missionStatus
@@ -15739,7 +15745,7 @@ function DA_newsTick(force)
   if DA_valid(DA_news.tb) then          -- already found: keep our text there (the game may set it again)
     local t = ""
     pcall(function() t = DA_news.tb:GetText():ToString() end)
-    if not t:find("MULTIPLAYER IS BACK", 1, true) then pcall(function() DA_news.tb:SetText(FText(DA_newsText())) end) end
+    if t ~= DA_newsText() then pcall(function() DA_news.tb:SetText(FText(DA_newsText())) end) end
     return
   end
   if (DA_news.misses or 0) >= 24 then return end          -- no such box on this menu visit (2 minutes)
@@ -15762,3 +15768,40 @@ LoopAsync(1500, function()
   ExecuteInGameThread(function() pcall(DA_newsTick) end)
   return false
 end)
+
+-- 25 Dec 09:23 (approved): UPDATE CHECK. At start-up the helper DLL asks GitHub once for the project's newest
+-- release (pre-releases included) and writes it to update_latest.txt. If it is newer than DATOOLS_VERSION,
+-- the main menu notice adds "NEW VERSION ... AVAILABLE". Offline or no releases: nothing is shown.
+-- Rollback: UPDATE_CHECK = false.
+UPDATE_CHECK = true
+DA_update = DA_update or {}
+if UPDATE_CHECK then
+  ExecuteWithDelay(5000, function()
+    os.remove(DA_modDir .. "/update_latest.txt")
+    local ok, err = DA_dllCall("da_update_check")
+    if not ok then log("[update] check not available (%s) - an older DASplitView.dll?", tostring(err)); return end
+    local tries = 0
+    local function look()
+      tries = tries + 1
+      local f = io.open(DA_modDir .. "/update_latest.txt", "r")
+      if not f then
+        if tries < 10 then ExecuteWithDelay(2000, look) else log("[update] no answer from GitHub") end
+        return
+      end
+      local line = f:read("l") or ""; f:close()
+      local tag, st = line:match("^([^|]*)|(.*)$")
+      local latest = tostring(tag or ""):gsub("^[vV]", "")
+      if st == "ok" and latest:match("^%d+%.%d+%.%d+") then
+        if latest > (DATOOLS_VERSION or "") then
+          DA_update.newer = latest
+          log("[update] DATools %s is available (this PC has %s) - shown on the main menu", latest, DATOOLS_VERSION)
+        else
+          log("[update] up to date (newest release %s, this PC %s)", latest, DATOOLS_VERSION)
+        end
+      else
+        log("[update] couldn't read the newest release (%s)", line)
+      end
+    end
+    ExecuteWithDelay(2000, look)
+  end)
+end

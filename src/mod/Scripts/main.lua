@@ -25,7 +25,7 @@ AUTO_JOIN = false        -- Ctrl+Y opens player 2's select by itself / auto-resp
 -- 24 Dec 22:21 (approved): VERSION CHECK. Change this with every release you hand out. Two PCs only play
 -- together on the same version: the online bridge compares it (mod_version.txt) and the home-network
 -- announcement carries it (|mv=). Rollback: VERSION_CHECK = false.
-DATOOLS_VERSION = "2026.12.25"
+DATOOLS_VERSION = "2026.12.29"
 VERSION_CHECK = true
 HUD_STATE_REPAIR = false -- restoreHuds (panel-stack HUD state)
 FORCE_HUD_VISIBLE = false
@@ -2827,6 +2827,10 @@ function DA_closeLostPrompt(triesLeft, words)
         local low = txt:lower()
         local match = shown
         for _, w in ipairs(words) do if not low:find(w, 1, true) then match = false end end
+        if shown and not match and low:gsub("%s", "") ~= "" and DA_netBoxRecent and DA_netBoxRecent() then
+          match = true   -- 29 Dec: same box in another language (it opened right after a network call)
+          log("[follow] closing a network box by timing (after %s): %s", tostring(DA_netBox.what), txt:sub(1, 120))
+        end
         if match then
           local ok, err = pcall(function() pr:AcceptButtonPress(0) end)   -- button 0 = OK (its only button)
           log("[follow] closed the \"%s\" prompt (as OK) -> %s", table.concat(words, " "), ok and "ok" or tostring(err))
@@ -7329,6 +7333,12 @@ do
     if not full:find("/" .. key, 1, true) and not full:find("_" .. key, 1, true) then return end
     local okK, down = pcall(function() return p1pc:IsInputKeyDown({ KeyName = FName("SpaceBar") }) end)
     if okK and down then return end                                  -- player 1 really is jumping
+    -- 29 Dec (tester report): with player 1 on a CONTROLLER too, this blocked player 1's own jumps from
+    -- walking (a dash first worked: that jump starts from another state). Player 1's own controller's
+    -- jump button counts as a real jump too; only a jump with neither of player 1's jump keys held
+    -- is the leak from player 2.
+    local okG, padDown = pcall(function() return p1pc:IsInputKeyDown({ KeyName = FName("Gamepad_FaceButton_Bottom") }) end)
+    if okG and padDown then return end
     if logged < 3 then
       logged = logged + 1
       local params = {}
@@ -9986,6 +9996,25 @@ QUICKPLAY_LOCAL = true
 -- is in progress (DA_suppressUntil), such a box is hidden the moment it opens and closed as OK.
 -- Only boxes with those words; any other box is left alone. Rollback: PROMPT_SUPPRESS = false.
 PROMPT_SUPPRESS = true
+-- 29 Dec: the game's network calls that end in an error box (any language). The box opening within a
+-- few seconds of one of them, while a mod join / quick play is running, is closed as OK.
+DA_netBox = DA_netBox or { at = -100, what = nil }
+DA_NETBOX_FNS = { ShowServiceConnectionError = 6, FindSessions = 15, JoinSession = 15, LeaveMultiplayerToMainMenu = 6 }
+function DA_netBoxRecent()
+  if not DA_netBox.what then return false end
+  return os.clock() - DA_netBox.at <= (DA_NETBOX_FNS[DA_netBox.what] or 6)
+end
+function DA_netBoxHooks()
+  if DA_netBoxHooked then return end
+  DA_netBoxHooked = true
+  for fn in pairs(DA_NETBOX_FNS) do
+    local ok = pcall(RegisterHook, "/Script/tuqNet.Tuq_Net_Manager_UE:" .. fn, function()
+      DA_netBox.at = os.clock(); DA_netBox.what = fn
+    end)
+    if not ok then log("[quiet] couldn't watch %s", fn) end
+  end
+end
+ExecuteWithDelay(4000, function() ExecuteInGameThread(function() pcall(DA_netBoxHooks) end) end)
 DA_SUPPRESS_WORDS = { { "find", "session" }, { "online", "services" }, { "connect" }, { "connection", "lost" } }
 function DA_suppressPrompts(seconds)
   DA_suppressUntil = math.max(DA_suppressUntil or 0, os.time() + seconds)
@@ -10004,6 +10033,18 @@ function DA_fastClosePrompt(n)
       end
       local low = txt:lower()
       if low:gsub("%s", "") == "" then pending = true end
+      -- 29 Dec (tester report): in other languages the words never matched, so the "can't connect to
+      -- online services" box stayed open over the join page. The game opens these boxes from its own
+      -- network code: a box that opens just after one of those calls is closed whatever its language.
+      if low:gsub("%s", "") ~= "" and DA_netBoxRecent() then
+        pcall(function() pr:SetRenderOpacity(0.0) end)
+        local ok = pcall(function() pr:AcceptButtonPress(0) end)
+        log("[quiet] hid and closed a network box (opened %.1f s after %s) -> %s; its text: %s",
+          os.clock() - DA_netBox.at, tostring(DA_netBox.what), ok and "ok" or "failed", txt:sub(1, 160))
+        handled = true
+        if DA_qpNoGame then DA_qpNoGame.closed = true; DA_qpNoGame.lastClose = os.time() end
+        goto nextPrompt
+      end
       for _, set in ipairs(DA_SUPPRESS_WORDS) do
         local all = true
         for _, w in ipairs(set) do if not low:find(w, 1, true) then all = false end end
@@ -10017,6 +10058,7 @@ function DA_fastClosePrompt(n)
         end
       end
     end
+    ::nextPrompt::
   end
   if not handled and (pending or n == 0) and n < 8 then
     ExecuteWithDelay(60, function() ExecuteInGameThread(function() pcall(DA_fastClosePrompt, n + 1) end) end)

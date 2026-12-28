@@ -233,7 +233,7 @@ Section "Allow DATools through Windows Firewall (recommended)" SecFirewall
   nsExec::Exec 'netsh advfirewall firewall delete rule name="DATools - Dark Alliance LAN host"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="DATools - online helper" dir=in action=allow protocol=UDP profile=private,public program="$Win64\ue4ss\Mods\DATools\bridge\DABridge.exe" enable=yes'
   Pop $0
-  nsExec::Exec 'netsh advfirewall firewall add rule name="DATools - Dark Alliance LAN host" dir=in action=allow protocol=UDP localport=7777 profile=private program="$INSTDIR\${EXE_REL}" enable=yes'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="DATools - Dark Alliance LAN host" dir=in action=allow protocol=UDP profile=private,public program="$INSTDIR\${EXE_REL}" enable=yes'
   Pop $1
   WriteRegDWORD HKLM "${UNKEY}" "Firewall" 1
   !insertmacro LOG "Firewall rules added (online helper: $0, LAN host: $1; 0 = ok)"
@@ -246,7 +246,7 @@ SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The co-op mod, the UE4SS mod loader it runs on, and the online helper. Adds a few network and split-screen lines to the game's Engine.ini."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "Lets friends reach your game when you host, so Windows doesn't ask the first time. Allows UDP for the DATools online helper, and for Dark Alliance on port 7777 on home networks only. Removed again on uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "Lets friends reach your game when you host, so Windows doesn't ask the first time. Allows incoming UDP for the DATools online helper and for Dark Alliance itself, on home and public networks (Windows often marks Wi-Fi and VPNs such as Radmin as 'public'). Removed again on uninstall."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---------------- uninstall ----------------

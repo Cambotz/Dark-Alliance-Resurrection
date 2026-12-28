@@ -2,6 +2,17 @@
 
 Versions are dates (`DATOOLS_VERSION` in `src/mod/Scripts/main.lua`). All PCs in a game need the same version.
 
+## 2026.12.29 - fixes from the first testers
+
+- **Joining stuck on "Joining game" on the same Wi-Fi or a VPN like Radmin:** the installer's firewall rule
+  for hosting only covered networks Windows calls "private". Wi-Fi at someone else's house and VPN adapters are
+  usually "public", so the host never heard the joiner. The rule now covers both. Run the new installer on the
+  host PC.
+- **Game not in English:** the game's "can't connect to online services" box no longer stays open over the
+  Join Game page. Boxes are now recognised by when the game opens them, not by their English words.
+- **Couch co-op, player 1 on a controller:** player 1 could only jump after a dash. Player 1's controller jump
+  button now counts.
+
 ## 2026.12.25 - first preview
 
 First build for friends to test.

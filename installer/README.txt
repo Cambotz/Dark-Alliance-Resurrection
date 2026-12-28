@@ -1,4 +1,4 @@
-DATools for Dungeons & Dragons: Dark Alliance (2021) - version 2026.12.25
+DATools for Dungeons & Dragons: Dark Alliance (2021) - version 2026.12.29
 =========================================================================
 
 An unofficial fan mod. It brings back co-op the game no longer offers:
@@ -41,8 +41,13 @@ mod loaders like UE4SS (dwmapi.dll) - it is a false alarm, but only install
 DATools from the person who gave it to you.
 
 The first time you host, Windows Firewall may ask about Dark Alliance or
-DABridge. Allow it on private networks (the installer can add these rules
-for you).
+DABridge. Allow it (the installer can add these rules for you).
+
+STUCK ON "JOINING GAME"? It's almost always Windows Firewall on the HOST PC.
+Run the installer on the host with the firewall option ticked. If it still
+happens: Windows Security > Firewall & network protection > Allow an app
+through firewall > Dark Alliance > tick both Private and Public. (Wi-Fi at
+someone else's house and VPNs like Radmin count as "Public" networks.)
 
 
 YOUR SAVES

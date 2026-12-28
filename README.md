@@ -68,6 +68,11 @@ Logs (inside `...\steamapps\common\DarkAlliance\WindowsNoEditor\CotH\Binaries\Wi
 
 Please attach these when you report a problem.
 
+**Stuck on "Joining game"?** It's almost always Windows Firewall on the **host** PC. Run the latest installer
+on the host with "Allow DATools through Windows Firewall" ticked. If it still happens, open *Windows Security >
+Firewall & network protection > Allow an app through firewall*, find Dark Alliance, and tick both **Private**
+and **Public** - an earlier "Cancel" on Windows' firewall question can leave a block rule that wins over ours.
+
 ## How it works
 
 - **DATools** (`src/mod`) - a Lua mod for [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) that hooks the

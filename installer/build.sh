@@ -32,3 +32,13 @@ luac5.4 -p $P/ue4ss/Mods/DATools/Scripts/main.lua
 cd installer && makensis -V1 -DVER="$VER" DATools.nsi
 sha256sum DATools-Setup-$VER.exe | awk '{print $1"  DATools-Setup-'"$VER"'.exe"}' > DATools-Setup-$VER.exe.sha256
 echo "built installer/DATools-Setup-$VER.exe"; cat DATools-Setup-$VER.exe.sha256
+# Steam Deck / Linux package (experimental)
+D=DATools-SteamDeck-$VER
+rm -rf "build_deck/$D" "$D.zip"; mkdir -p "build_deck/$D/files"
+cp steamdeck/install.sh steamdeck/uninstall.sh steamdeck/ini_edit.py steamdeck/README-SteamDeck.txt \
+   "steamdeck/Install DATools.desktop" "steamdeck/Uninstall DATools.desktop" payload/THIRD_PARTY_NOTICES.txt "build_deck/$D/"
+cp -r payload/Win64 "build_deck/$D/files/"; echo "$VER" > "build_deck/$D/VERSION"
+chmod +x "build_deck/$D/"*.sh "build_deck/$D/"*.desktop
+( cd build_deck && zip -qr -X "../$D.zip" "$D" )
+sha256sum "$D.zip" | awk '{print $1"  '"$D"'.zip"}' > "$D.zip.sha256"
+echo "built installer/$D.zip"; cat "$D.zip.sha256"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Uninstall DATools
+Comment=DATools for Dark Alliance (experimental Steam Deck build)
+Exec=sh -c 'cd "$(dirname "%k")" && bash ./uninstall.sh'
+Terminal=true
+Icon=system-software-install

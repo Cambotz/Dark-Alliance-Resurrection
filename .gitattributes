@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# shell scripts and Linux launchers must keep LF line endings (Steam Deck)
+*.sh text eol=lf
+*.desktop text eol=lf
+*.py text eol=lf

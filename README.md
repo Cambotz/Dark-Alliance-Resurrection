@@ -13,7 +13,7 @@ Dark Alliance Resurrection is a fan project that restores multiplayer. The mod i
 - A version check, so mismatched installs tell you instead of failing
 
 > Unofficial fan project. Not made by, endorsed by or connected with Wizards of the Coast, Tuque Games
-> or the game's publishers. You need your own copy of the game (Steam version)("other"versions may work, not tested).
+> or the game's publishers. You need your own copy of the game (Steam version).
 
 ## Install
 
@@ -28,6 +28,19 @@ certificate: click **More info**, then **Run anyway**. You can check your downlo
 
 Everyone you play with needs the same DATools version.
 
+### Steam Deck (experimental)
+
+Download `DATools-SteamDeck-<version>.zip` from Releases and follow `README-SteamDeck.txt` inside: in
+Desktop Mode, extract it and double-click **Install DATools**, then add this to the game's Steam
+**Properties > General > Launch Options** - the mod won't load without it:
+
+```
+WINEDLLOVERRIDES="dwmapi=n,b" %command%
+```
+
+Not yet tested on a real Steam Deck - reports (working or not) are very welcome. Steam Deck and Windows
+players can play together on the same version.
+
 **Updates:** at start-up DATools asks GitHub once for the newest release; if there is a newer version, the
 main menu says so. (That one request to GitHub is all it sends.)
 
@@ -41,7 +54,7 @@ main menu says so. (That one request to GitHub is all it sends.)
 | **Couch co-op** | Plug in a second controller and use **COUCH CO-OP** on the main menu. |
 
 Status: 2 players online and on LAN are tested; 3-4 player online and 3-4 player couch co-op are
-built and waiting on tests. Steam version only for now.
+built and waiting on tests. Steam version only for now (Windows, and Steam Deck / Linux through Proton - experimental).
 
 ## Troubleshooting
 

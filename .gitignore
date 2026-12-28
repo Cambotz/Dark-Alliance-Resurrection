@@ -8,3 +8,5 @@ build/
 *.dll
 *.exe
 *.log
+installer/build_deck/
+installer/*.zip

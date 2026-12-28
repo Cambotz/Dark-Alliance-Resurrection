@@ -4,7 +4,7 @@ Thanks for helping test! This takes about 10 minutes to set up, then you just pl
 
 ## 1. Install
 
-1. You need *Dungeons & Dragons: Dark Alliance* on **Steam**("other"may work,untested), and you should have started it at least once.
+1. You need *Dungeons & Dragons: Dark Alliance* on **Steam**, and you should have started it at least once.
 2. Download `DATools-Setup-<version>.exe` from the project's GitHub **Releases** page.
 3. Close the game, then run the installer.
    - If Windows says **"Windows protected your PC"**: click **More info**, then **Run anyway**.
@@ -19,6 +19,10 @@ Your saves are copied to `Documents\DATools Backups` before anything changes, an
 from Windows Settings > Apps at any time.
 
 **Everyone in a game needs the same DATools version.** The main menu tells you when a newer one is out.
+
+**Steam Deck:** use `DATools-SteamDeck-<version>.zip` instead and follow `README-SteamDeck.txt` inside it -
+especially the Launch Options step. Tell us whether the main menu says MULTIPLAYER IS BACK!, and try the
+same checklist below.
 
 ## 2. What to try
 
@@ -54,6 +58,6 @@ UE4SS.log is overwritten each time the game starts, so grab it **before** you re
 
 ## Known limits in this preview
 
-- Steam version only (not Microsoft Store / Game Pass yet).
+- Steam version only (not Microsoft Store / Game Pass yet). The Steam Deck build is untested so far.
 - The results screen shows other players' stats as 0 - cosmetic, XP is still right.
 - 3-4 players (online and couch) are built but untested - that's what we need you for.

@@ -24,6 +24,11 @@ First build for friends to test.
 - Each player uses their own saved hero; player 2 is remembered
 - HUD layouts for 3 and 4 players (waiting on tests with real controllers)
 
+**Steam Deck (added 28 Dec, experimental)**
+- `DATools-SteamDeck-2026.12.25.zip`: the same mod for the Steam Deck / Linux (Proton), with a Desktop Mode
+  installer and uninstaller. Needs the launch option `WINEDLLOVERRIDES="dwmapi=n,b" %command%`. Untested on a
+  real Deck so far.
+
 **Other**
 - The main menu's "servers were shut down" notice now says multiplayer is back, and tells you when a newer
   DATools version is out on GitHub

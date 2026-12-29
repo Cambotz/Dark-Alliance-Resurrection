@@ -15794,10 +15794,31 @@ function DA_newsTick(force)
   if not force and os.clock() - (DA_news.lastSearch or 0) < 5 then return end
   DA_news.lastSearch = os.clock()
   local hit
-  for _, tb in pairs(FindAllOf("TextBlock") or {}) do
-    local t = ""
-    pcall(function() t = tb:GetText():ToString() end)
-    if t:lower():find("servers were shut down", 1, true) then hit = tb; break end
+  -- 29 Dec: look in the main menu's message panel first (W_Panel_DLC_Message - where the notice lives),
+  -- whatever its words: the English match missed on PC2 today and in other languages, and scanning every
+  -- text on screen took ~100 ms each time (a stutter every 6 s on the menu).
+  pcall(function()
+    for _, panel in pairs(FindAllOf("W_Panel_DLC_Message_C") or {}) do
+      if DA_valid(panel) and not panel:GetFullName():find("Default__", 1, true) then
+        local tb
+        pcall(function() tb = panel.WidgetTree:FindWidget(FName("TextBlock_99")) end)
+        if DA_valid(tb) then
+          local t = ""
+          pcall(function() t = tb:GetText():ToString() end)
+          if t:gsub("%s", "") ~= "" then
+            if not DA_news.origLogged then DA_news.origLogged = true; log("[news] the menu message said: %s", t:sub(1, 200)) end
+            hit = tb; return
+          end
+        end
+      end
+    end
+  end)
+  if not hit and (DA_news.misses or 0) % 4 == 3 then      -- the old way, now and then, in case the panel changes
+    for _, tb in pairs(FindAllOf("TextBlock") or {}) do
+      local t = ""
+      pcall(function() t = tb:GetText():ToString() end)
+      if t:lower():find("servers were shut down", 1, true) then hit = tb; break end
+    end
   end
   if not hit then DA_news.misses = (DA_news.misses or 0) + 1; return end
   local ok = pcall(function() hit:SetText(FText(DA_newsText())) end)
@@ -15842,6 +15863,16 @@ if UPDATE_CHECK then
         end
       else
         log("[update] couldn't read the newest release (%s)", line)
+        -- 29 Dec: PC2 got error 12007 (name not found) right after start-up - the network wasn't ready yet.
+        -- Try again after 1 and 5 minutes.
+        DA_update.retries = (DA_update.retries or 0) + 1
+        if DA_update.retries <= 2 then
+          ExecuteWithDelay(DA_update.retries == 1 and 60000 or 240000, function()
+            os.remove(DA_modDir .. "/update_latest.txt")
+            local okr = DA_dllCall("da_update_check_again")
+            if okr then tries = 0; ExecuteWithDelay(3000, look) end
+          end)
+        end
       end
     end
     ExecuteWithDelay(2000, look)

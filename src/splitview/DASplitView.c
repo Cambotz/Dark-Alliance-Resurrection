@@ -796,6 +796,14 @@ __declspec(dllexport) int da_update_check(void *L) {
   return 0;
 }
 
+// 29 Dec: a later retry when the first check failed (no network yet at start-up)
+__declspec(dllexport) int da_update_check_again(void *L) {
+  (void)L;
+  HANDLE h = CreateThread(NULL, 0, updateThread, NULL, 0, NULL);
+  if (h) CloseHandle(h);
+  return 0;
+}
+
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) {
   (void)r;
   if (reason == DLL_PROCESS_ATTACH) {

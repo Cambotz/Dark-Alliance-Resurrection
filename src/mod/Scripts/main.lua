@@ -25,7 +25,7 @@ AUTO_JOIN = false        -- Ctrl+Y opens player 2's select by itself / auto-resp
 -- 24 Dec 22:21 (approved): VERSION CHECK. Change this with every release you hand out. Two PCs only play
 -- together on the same version: the online bridge compares it (mod_version.txt) and the home-network
 -- announcement carries it (|mv=). Rollback: VERSION_CHECK = false.
-DATOOLS_VERSION = "2026.12.30"
+DATOOLS_VERSION = "2026.12.31"
 VERSION_CHECK = true
 HUD_STATE_REPAIR = false -- restoreHuds (panel-stack HUD state)
 FORCE_HUD_VISIBLE = false
@@ -15803,8 +15803,48 @@ end
 MENU_NEWS = true
 DA_NEWS_TEXT = "MULTIPLAYER IS BACK!\nDATools %s is running - online co-op with game codes, home-network play and couch co-op."
 DA_news = DA_news or { misses = 0 }
+-- 30 Dec 00:55 (approved, Steam Deck host never created a session): at startup, check that the Engine.ini the
+-- game reads has DATools' online settings. Without them the game refuses to host. Only reads the file (the
+-- game rewrites Engine.ini on exit, so the mod never edits it). If they're missing: logged, and the main menu
+-- notice says to run the installer again. Rollback: INI_CHECK = false.
+INI_CHECK = true
+DA_INI_NEEDED = { "tuqnet.ServersOutOfService=0", "tuqnet.UseKeyService=0" }
+function DA_iniCheck()
+  local la = os.getenv("LOCALAPPDATA")
+  local cands = {}
+  if la then cands[#cands + 1] = la .. "\\CotH\\Saved\\Config\\WindowsNoEditor\\Engine.ini" end
+  cands[#cands + 1] = DA_modDir .. "/../../../../../Saved/Config/WindowsNoEditor/Engine.ini"   -- game folder's own Saved (rare)
+  local found, missing = nil, {}
+  for i, path in ipairs(cands) do
+    local f = io.open(path, "r")
+    if f then
+      local body = (f:read("a") or ""):lower():gsub("[ \t]", "")
+      f:close()
+      if i == 1 or not found then
+        found = path
+        missing = {}
+        for _, need in ipairs(DA_INI_NEEDED) do
+          if not body:find(need:lower(), 1, true) then missing[#missing + 1] = need end
+        end
+      end
+      log("[ini] %s found%s", path, i == 1 and " (the one the game uses)" or "")
+    else
+      log("[ini] %s not found", path)
+    end
+  end
+  if not found then
+    DA_iniProblem = "no Engine.ini found"
+  elseif #missing > 0 then
+    DA_iniProblem = "Engine.ini is missing " .. table.concat(missing, ", ")
+  end
+  log("[ini] online settings: %s", DA_iniProblem or "ok")
+end
+if INI_CHECK then pcall(DA_iniCheck) end
 function DA_newsText()
   local t = string.format(DA_NEWS_TEXT, DATOOLS_VERSION or "")
+  if INI_CHECK and DA_iniProblem then
+    t = t .. "\nSETUP INCOMPLETE - hosting won't work (" .. DA_iniProblem .. "). Close the game and run the DATools installer again."
+  end
   if DA_update and DA_update.newer then
     t = t .. string.format("\nNEW VERSION %s AVAILABLE - github.com/Cambotz/Dark-Alliance-Resurrection", DA_update.newer)
   end

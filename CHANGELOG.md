@@ -2,6 +2,13 @@
 
 Versions are dates (`DATOOLS_VERSION` in `src/mod/Scripts/main.lua`). All PCs in a game need the same version.
 
+## 2026.12.31 - setup check
+
+- **Hosting silently did nothing on a Steam Deck:** the game never created a session, so no code appeared. This
+  happens when the game's Engine.ini doesn't have DATools' online settings. DATools now checks Engine.ini when
+  the game starts. If the settings are missing, the main menu says "SETUP INCOMPLETE" and asks you to run the
+  installer again, and UE4SS.log shows which file it checked (`[ini]` lines).
+
 ## 2026.12.30 - hosting and joining fixes
 
 - **Pressing HOST while a join was still trying:** the join kept retrying in the background with nothing to

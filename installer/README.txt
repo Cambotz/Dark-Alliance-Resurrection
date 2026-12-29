@@ -1,4 +1,4 @@
-DATools for Dungeons & Dragons: Dark Alliance (2021) - version 2026.12.29
+DATools for Dungeons & Dragons: Dark Alliance (2021) - version 2026.12.30
 =========================================================================
 
 An unofficial fan mod. It brings back co-op the game no longer offers:

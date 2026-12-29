@@ -58,6 +58,6 @@ UE4SS.log is overwritten each time the game starts, so grab it **before** you re
 
 ## Known limits in this preview
 
-- Steam version only (not Microsoft Store / Game Pass yet). The Steam Deck build is untested so far; the "other" option may work, but is untested.
+- Steam version only (not Microsoft Store / Game Pass yet). The Steam Deck build is untested so far.
 - The results screen shows other players' stats as 0 - cosmetic, XP is still right.
 - 3-4 players (online and couch) are built but untested - that's what we need you for.

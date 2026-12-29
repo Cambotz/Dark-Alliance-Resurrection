@@ -25,7 +25,7 @@ AUTO_JOIN = false        -- Ctrl+Y opens player 2's select by itself / auto-resp
 -- 24 Dec 22:21 (approved): VERSION CHECK. Change this with every release you hand out. Two PCs only play
 -- together on the same version: the online bridge compares it (mod_version.txt) and the home-network
 -- announcement carries it (|mv=). Rollback: VERSION_CHECK = false.
-DATOOLS_VERSION = "2026.12.29"
+DATOOLS_VERSION = "2026.12.30"
 VERSION_CHECK = true
 HUD_STATE_REPAIR = false -- restoreHuds (panel-stack HUD state)
 FORCE_HUD_VISIBLE = false
@@ -1041,6 +1041,7 @@ end
 HOST_ALLOW_JOIN = true
 RegisterKeyBind(Key.F8, function()
   log("F8 pressed: HOST")
+  if HOST_JOIN_EXCLUSIVE then pcall(DA_cancelJoin, "F8 pressed") end
   DA_hostStart("F8")
 end)
 
@@ -2673,6 +2674,7 @@ function DA_beaconTick()
   -- code showed. Hosting wins: forget the join code and stop the join bridge.
   if want and BRIDGE_AUTO and DA_br.joinCode then
     log("[bridge] hosting now - forgetting the join code %s and stopping the join bridge", tostring(DA_br.joinCode))
+    if HOST_JOIN_EXCLUSIVE then pcall(DA_cancelJoin, "this PC is hosting") end
     os.remove(DA_modDir .. "/bridge_join.txt")
     DA_br.joinCode = nil
     if DA_br.role == "join" then pcall(DA_dllCall, "da_bridge_stop"); DA_br.role, DA_br.code, DA_br.status = nil, nil, nil end
@@ -9247,8 +9249,37 @@ function DA_rememberedCode()
     end
   end
 end
+-- 29 Dec 21:10 (approved, tester logs): hosting and joining now cancel each other cleanly.
+-- Pressing HOST while a join is still trying stops the join (its retries kept going with the helper
+-- already stopped); pressing JOIN while hosting stops hosting first (hosting used to cancel the join 3 s
+-- later). Rollback: HOST_JOIN_EXCLUSIVE = false.
+HOST_JOIN_EXCLUSIVE = true
+function DA_cancelJoin(why)
+  local f = DA_follow
+  if not (f and f.active) then return false end
+  f.active = false
+  log("[join] cancelling the join in progress (%s) after %d tries", tostring(why), f.tries or 0)
+  pcall(DA_waitOverlayHide, "join cancelled")
+  if DA_br.role == "join" then pcall(DA_dllCall, "da_bridge_stop"); DA_br.role, DA_br.code, DA_br.status = nil, nil, nil end
+  os.remove(DA_modDir .. "/bridge_join.txt"); DA_br.joinCode = nil
+  local t = io.open(DA_modDir .. "/bridge_test.txt", "r"); BRIDGE_TEST = t ~= nil; if t then t:close() end
+  return true
+end
+function DA_stopHostingForJoin()
+  if not DA_hosting then return end
+  log("[host] joining another game - stopping hosting on this PC first")
+  DA_hosting = false
+  if DA_br.role == "host" then pcall(DA_dllCall, "da_bridge_stop"); DA_br.role, DA_br.code, DA_br.status = nil, nil, nil end
+  os.remove(DA_modDir .. "/beacon.txt"); DA_beaconLast = nil
+end
+function DA_alreadyJoining(tag)
+  log("[%s] already joining - ignored", tag)
+  pcall(DA_joinMsg, "Still joining - please wait")
+  ExecuteWithDelay(300, function() ExecuteInGameThread(function() pcall(DA_closeLostPrompt, 10) end) end)
+end
 function DA_directJoin(addr, lanChecked)
   if not JOIN_DIRECT then return end
+  if HOST_JOIN_EXCLUSIVE and not (DA_follow and DA_follow.active) then pcall(DA_stopHostingForJoin) end
   if DA_suppressPrompts then DA_suppressPrompts(45) end
   addr = (addr or ""):gsub("%s+", "")
   -- 24 Dec 14:24 (approved): tidy what was typed. Digits, dots or a colon = a home-network address (odd
@@ -9268,7 +9299,7 @@ function DA_directJoin(addr, lanChecked)
       end
       local jf = io.open(DA_modDir .. "/join_code.txt", "w"); if jf then jf:write(code .. "\n"); jf:close() end
       if CODE_LAN_FIRST and not lanChecked then
-        if DA_follow and DA_follow.active then log("[direct] already joining - ignored"); return end
+        if DA_follow and DA_follow.active then DA_alreadyJoining("direct"); return end
         DA_joinMsg("Looking for game " .. code .. "...")
         DA_lanDiscover(function(list)
           for _, h in ipairs(list or {}) do
@@ -9316,7 +9347,7 @@ function DA_directJoin(addr, lanChecked)
   end
   if addr == "" or addr:lower() == "localhost" then log("[direct] no usable address ('%s') - leaving it to the game", addr); return end
   if not addr:find(":", 1, true) then addr = addr .. ":7777" end
-  if DA_follow and DA_follow.active then log("[direct] already joining - ignored"); return end
+  if DA_follow and DA_follow.active then DA_alreadyJoining("direct"); return end
   log("[direct] Connect pressed for %s - joining it directly (the game's own lookup needs the old online service)", addr)
   log("[direct] address saved for next time / follow-the-host -> %s", tostring(DA_writeJoinAddress(addr)))
   if viaCode then DA_joinPanelStatus = "Joining online game " .. viaCode .. "..."
@@ -10066,7 +10097,7 @@ function DA_fastClosePrompt(n)
 end
 function DA_startMenuQuickplay()
   if not QUICKPLAY_LOCAL then return end
-  if DA_follow and DA_follow.active then log("[quickplay] already joining - ignored"); return end
+  if DA_follow and DA_follow.active then DA_alreadyJoining("quickplay"); return end
   if MS_JOIN_LAYOUT then
     log("[quickplay] Quickplay pressed - opening Manage Session (JOIN GAME / HOST GAME)")
     DA_suppressPrompts(60)
@@ -10177,7 +10208,7 @@ function DA_liveStartMenu()
   end
 end
 function DA_msJoinPressed()
-  if DA_follow and DA_follow.active then log("[msjoin] already joining - ignored"); return end
+  if DA_follow and DA_follow.active then DA_alreadyJoining("msjoin"); return end
   DA_suppressPrompts(30)
   ExecuteWithDelay(500, function() ExecuteInGameThread(function() pcall(DA_closeLostPrompt, 15, { "find", "session" }) end) end)
   ExecuteWithDelay(500, function() ExecuteInGameThread(function() pcall(DA_closeLostPrompt, 15, { "online services" }) end) end)
@@ -10570,7 +10601,8 @@ function DA_quickJoin(addr)
   local inCamp = false
   pcall(function() local pc = firstLocalPC(); inCamp = pc:HasAuthority() and pc.Pawn ~= nil and pc.Pawn:IsValid() end)
   if not (inCamp and JOIN_PRESAVE and DA_joinPreSave) then return DA_directJoin(addr) end
-  if DA_follow and DA_follow.active then log("[manage] already joining - ignored"); return end
+  if DA_follow and DA_follow.active then DA_alreadyJoining("manage"); return end
+  if HOST_JOIN_EXCLUSIVE then pcall(DA_stopHostingForJoin) end
   log("[manage] joining %s from camp: pre-join save first (with backup), then travel", addr)
   pcall(DA_writeJoinAddress, addr)
   local now = os.time()
@@ -10635,6 +10667,7 @@ function DA_msHooks()
   end)
   hk("DoOnCustomMatch", function()
     log("[manage] HOST GAME (Local) pressed (hosting already: %s)", tostring(DA_hosting))
+    if HOST_JOIN_EXCLUSIVE then pcall(DA_cancelJoin, "HOST GAME pressed") end
     if not DA_hosting then
       ExecuteInGameThread(function()
         pcall(DA_hostStart, "HOST GAME (Local)")
@@ -15878,3 +15911,89 @@ if UPDATE_CHECK then
     ExecuteWithDelay(2000, look)
   end)
 end
+
+-- 29 Dec 20:02 (approved: read-only achievement investigation). A player asked about Steam achievements
+-- that can't be earned since the servers closed. The game unlocks them itself: each achievement is a row in
+-- a data table (an achievement label + the game "metrics" it needs, e.g. a count to reach), and the game
+-- calls Request_WriteAchievements on its achievements component when progress changes. This only LOGS:
+--   * the achievement table once (achievements_table.txt: each achievement and the metrics it needs)
+--   * every Request_WriteAchievements call: which achievement, for whom, how far, host or joined PC
+-- It never calls Request_WriteAchievements and never changes progress. Rollback: ACH_TRACE = false.
+ACH_TRACE = true
+DA_ach = DA_ach or { writes = 0 }
+function DA_achName(o)
+  local n = "?"
+  pcall(function() if o and o:IsValid() then n = o:GetFName():ToString() end end)
+  return n
+end
+function DA_achDumpTable()
+  if DA_ach.dumped then return end
+  local comp
+  for _, c in pairs(FindAllOf("Tuq_Gameplay_ECS_Achievements_UE") or {}) do
+    if DA_valid(c) and not c:GetFullName():find("Default__", 1, true) then comp = c; break end
+  end
+  if not comp then return end
+  DA_ach.dumped = true
+  local dt
+  pcall(function() dt = comp._Params._DataTable end)
+  if not DA_valid(dt) then log("[ach] achievements component found, but no data table on it"); return end
+  local f = io.open(DA_modDir .. "/achievements_table.txt", "w")
+  local rows = 0
+  local ok, err = pcall(function()
+    dt:ForEachRow(function(rowName, row)
+      rows = rows + 1
+      local line = tostring(rowName) .. "  label=" .. DA_achName(row._AchievementLabel) .. "  op=" .. tostring(row._Operator)
+      pcall(function()
+        row._RequirementGroups:ForEach(function(_, g)
+          local grp = g:get()
+          local reqs = {}
+          pcall(function()
+            grp._Requirements:ForEach(function(_, r)
+              local req = r:get()
+              reqs[#reqs + 1] = DA_achName(req._MetricLabel) .. ">=" .. tostring(req._ValueNeededToUnlock)
+            end)
+          end)
+          line = line .. "  [" .. tostring(grp._Operator) .. ": " .. table.concat(reqs, ", ") .. "]"
+        end)
+      end)
+      if f then f:write(line .. "\n") end
+    end)
+  end)
+  if f then f:close() end
+  log("[ach] achievement table %s: %d rows written to achievements_table.txt%s", DA_achName(dt), rows,
+    ok and "" or (" (stopped: " .. tostring(err) .. ")"))
+end
+function DA_achHooks()
+  if DA_ach.hooked then return end
+  DA_ach.hooked = true
+  local ok, err = pcall(RegisterHook, "/Script/tuqGameplay.Tuq_Gameplay_ECS_Achievements_UE:Request_WriteAchievements", function(ctx, req, cx)
+    if not ACH_TRACE then return end
+    DA_ach.writes = DA_ach.writes + 1
+    if DA_ach.writes > 200 then return end
+    local id, who, prog = "?", "?", "?"
+    pcall(function()
+      local r = req:get()
+      id = DA_achName(r._AchievementID)
+      who = DA_achName(r._Instigator)
+      pcall(function() prog = string.format("%.3f", r._NewProgress._Value or r._NewProgress.Value) end)
+      if prog == "?" then pcall(function() prog = tostring(r._NewProgress) end) end
+    end)
+    log("[ach] WRITE %s for %s progress %s (mission state %s, %s)", id, who, prog, tostring(DA_missionStatus),
+      DA_isJoined() and "joined PC" or "host/solo")
+  end)
+  log("[ach] watching the game's achievement writes -> %s", ok and "on" or tostring(err))
+end
+if ACH_TRACE then
+  ExecuteWithDelay(9000, function() ExecuteInGameThread(function() pcall(DA_achHooks) end) end)
+  LoopAsync(5000, function()
+    if not ACH_TRACE or DA_ach.dumped then return true end
+    ExecuteInGameThread(function()
+      if DA_missionStatus == 1 then
+        local ok, err = pcall(DA_achDumpTable)
+        if not ok then DA_ach.dumped = true; log("[ach] table dump failed: %s", tostring(err)) end
+      end
+    end)
+    return false
+  end)
+end
+

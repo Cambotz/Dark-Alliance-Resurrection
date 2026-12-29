@@ -2,6 +2,18 @@
 
 Versions are dates (`DATOOLS_VERSION` in `src/mod/Scripts/main.lua`). All PCs in a game need the same version.
 
+## 2026.12.30 - hosting and joining fixes
+
+- **Pressing HOST while a join was still trying:** the join kept retrying in the background with nothing to
+  connect to, for up to 2 minutes. Pressing HOST now cancels the join first.
+- **Pressing JOIN while hosting:** hosting cancelled the join 3 seconds later, so it never connected. Joining
+  now stops hosting on that PC first.
+- **Pressing Connect twice:** the second press showed `<MISSING STRING TABLE ENTRY>`. It now says
+  "Still joining - please wait".
+- Achievement logging (read-only): DATools logs when the game updates a Steam achievement, to help track down
+  achievements that don't unlock. Achievements still unlock through the game itself; DATools never unlocks
+  them.
+
 ## 2026.12.29 - fixes from the first testers
 
 - **Joining stuck on "Joining game" on the same Wi-Fi or a VPN like Radmin:** the installer's firewall rule

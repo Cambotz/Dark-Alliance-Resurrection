@@ -36,10 +36,18 @@ Var UEBackup
 
 ; ---------------- the Engine.ini lines DATools needs (added on install, removed on uninstall) ----------------
 !macro DA_INI_LINES MACRO
+  !insertmacro ${MACRO} "NetManager" "ManifestAddress" "$\"http://127.0.0.1:8080/manifest$\""
+  !insertmacro ${MACRO} "NetManager" "ServiceAddress" "$\"http://127.0.0.1:8080/api$\""
+  !insertmacro ${MACRO} "NetManager" "KeyServiceAddress" "$\"http://127.0.0.1:8080/keys$\""
+  !insertmacro ${MACRO} "NetManager" "EntitlementAddress" "$\"http://127.0.0.1:8080/entitlements$\""
+  !insertmacro ${MACRO} "NetManager" "LaunchAddress" "$\"http://127.0.0.1:8080/launch$\""
+  !insertmacro ${MACRO} "NetManager" "Matchmaker" "quickplay"
   !insertmacro ${MACRO} "ConsoleVariables" "tuqnet.ServersOutOfService" "0"
   !insertmacro ${MACRO} "ConsoleVariables" "tuqnet.UseKeyService" "0"
   !insertmacro ${MACRO} "ConsoleVariables" "net.AllowEncryption" "0"
   !insertmacro ${MACRO} "ConsoleVariables" "n.VerifyPeer" "0"
+  !insertmacro ${MACRO} "ConsoleVariables" "OSS.SteamInitServerOnClient" "1"
+  !insertmacro ${MACRO} "OnlineSubsystemSteam" "bInitServerOnClient" "true"
   !insertmacro ${MACRO} "/Script/Engine.NetworkSettings" "n.VerifyPeer" "False"
   !insertmacro ${MACRO} "/Script/EngineSettings.GameMapsSettings" "TwoPlayerSplitscreenLayout" "Vertical"
   !insertmacro ${MACRO} "/Script/EngineSettings.GameMapsSettings" "ThreePlayerSplitscreenLayout" "FavorTop"

@@ -1,8 +1,10 @@
 # DATools: add or remove the Engine.ini lines the mod needs.  python3 ini_edit.py <Engine.ini> add|remove
 import sys, os, re
 path, mode = sys.argv[1], sys.argv[2]
-LINES = [("ConsoleVariables", "tuqnet.ServersOutOfService", "0"), ("ConsoleVariables", "tuqnet.UseKeyService", "0"),
+LINES = [("NetManager", "ManifestAddress", '"http://127.0.0.1:8080/manifest"'), ("NetManager", "ServiceAddress", '"http://127.0.0.1:8080/api"'), ("NetManager", "KeyServiceAddress", '"http://127.0.0.1:8080/keys"'), ("NetManager", "EntitlementAddress", '"http://127.0.0.1:8080/entitlements"'), ("NetManager", "LaunchAddress", '"http://127.0.0.1:8080/launch"'), ("NetManager", "Matchmaker", "quickplay"),
+         ("ConsoleVariables", "tuqnet.ServersOutOfService", "0"), ("ConsoleVariables", "tuqnet.UseKeyService", "0"),
          ("ConsoleVariables", "net.AllowEncryption", "0"), ("ConsoleVariables", "n.VerifyPeer", "0"),
+         ("ConsoleVariables", "OSS.SteamInitServerOnClient", "1"), ("OnlineSubsystemSteam", "bInitServerOnClient", "true"),
          ("/Script/Engine.NetworkSettings", "n.VerifyPeer", "False"),
          ("/Script/EngineSettings.GameMapsSettings", "TwoPlayerSplitscreenLayout", "Vertical"),
          ("/Script/EngineSettings.GameMapsSettings", "ThreePlayerSplitscreenLayout", "FavorTop")]

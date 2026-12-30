@@ -25,7 +25,7 @@ AUTO_JOIN = false        -- Ctrl+Y opens player 2's select by itself / auto-resp
 -- 24 Dec 22:21 (approved): VERSION CHECK. Change this with every release you hand out. Two PCs only play
 -- together on the same version: the online bridge compares it (mod_version.txt) and the home-network
 -- announcement carries it (|mv=). Rollback: VERSION_CHECK = false.
-DATOOLS_VERSION = "2026.12.31"
+DATOOLS_VERSION = "2027.01.01"
 VERSION_CHECK = true
 HUD_STATE_REPAIR = false -- restoreHuds (panel-stack HUD state)
 FORCE_HUD_VISIBLE = false
@@ -15808,7 +15808,13 @@ DA_news = DA_news or { misses = 0 }
 -- game rewrites Engine.ini on exit, so the mod never edits it). If they're missing: logged, and the main menu
 -- notice says to run the installer again. Rollback: INI_CHECK = false.
 INI_CHECK = true
-DA_INI_NEEDED = { "tuqnet.ServersOutOfService=0", "tuqnet.UseKeyService=0" }
+DA_INI_NEEDED = { "tuqnet.ServersOutOfService=0", "tuqnet.UseKeyService=0",
+  -- 30 Dec 02:15: hosting needs these two as well (without them the session is created but the game never
+  -- opens to other players: "HOSTING ON YOUR NETWORK" forever, no code). PC1 had them; the installer didn't.
+  "OSS.SteamInitServerOnClient=1", "bInitServerOnClient=true",
+  -- 30 Dec 02:25 (confirmed on PC2): the game must look for its online service on this PC (nothing answers,
+  -- which it accepts) instead of the shut-down official servers, or it refuses to create a session at all.
+  'ServiceAddress="http://127.0.0.1:8080/api"' }
 function DA_iniCheck()
   local la = os.getenv("LOCALAPPDATA")
   local cands = {}
@@ -15991,6 +15997,12 @@ function DA_achDumpTable()
             grp._Requirements:ForEach(function(_, r)
               local req = r:get()
               reqs[#reqs + 1] = DA_achName(req._MetricLabel) .. ">=" .. tostring(req._ValueNeededToUnlock)
+              local an = DA_achName(row._AchievementLabel)
+              if an:find("LOREOBJECT", 1, true) then
+                DA_ach.lore = DA_ach.lore or {}
+                DA_ach.lore[an] = DA_ach.lore[an] or {}
+                table.insert(DA_ach.lore[an], req._MetricLabel)
+              end
             end)
           end)
           line = line .. "  [" .. tostring(grp._Operator) .. ": " .. table.concat(reqs, ", ") .. "]"
@@ -16037,3 +16049,238 @@ if ACH_TRACE then
   end)
 end
 
+
+-- 30 Dec 01:15 (approved): the lore achievements never unlock for some players who have every piece (Reddit,
+-- and Cameron). Each needs ~140 separate lore counters ("metrics", one per piece) at 1 or more; picking a
+-- lore piece up adds it to the inventory, and that is what raises its counter. This READ-ONLY check asks the
+-- game for each lore counter (Metrics_BF_Tuq_Analytics_Libs:GetMetricInfo) once in camp and writes
+-- lore_report.txt: how many counters are set and exactly which are still 0. It never changes a counter.
+-- Rollback: LORE_CHECK = false.
+LORE_CHECK = true
+function DA_loreNum(v)
+  if type(v) == "number" then return v end
+  local n
+  pcall(function() n = v._StatCount end)
+  if type(n) == "number" then return n end
+  pcall(function() n = v._MetricInfo._StatCount end)
+  if type(n) == "number" then return n end
+  pcall(function() n = v:get()._StatCount end)
+  if type(n) == "number" then return n end
+end
+function DA_loreCount(lib, metric, who, wc)
+  if DA_ach.metricsComp then
+    -- the native metrics component: Get_MetricValue({_Metric, _Instigator}, context)
+    local rets = { pcall(function() return DA_ach.metricsComp:Get_MetricValue({ _Metric = metric, _Instigator = who }, who) end) }
+    if rets[1] then
+      for i = 2, #rets do local n = DA_loreNum(rets[i]); if n then return n end end
+      if not lib then return nil, "component gave no number (" .. tostring(rets[2]) .. ")" end
+    elseif not lib then return nil, "component error " .. tostring(rets[2]) end
+  end
+  local out = {}
+  local rets = { pcall(function() return lib:GetMetricInfo(metric, who, wc, out) end) }
+  if not rets[1] then return nil, "error " .. tostring(rets[2]) end
+  if type(out.StatCount) == "number" then return out.StatCount end
+  for _, v in pairs(out) do if type(v) == "number" then return v end end
+  for i = 2, #rets do if type(rets[i]) == "number" then return rets[i] end end
+  local raw = {}
+  for k, v in pairs(out) do raw[#raw + 1] = tostring(k) .. "=" .. tostring(v) end
+  for i = 2, #rets do raw[#raw + 1] = "ret" .. i .. "=" .. tostring(rets[i]) end
+  return nil, "no number (" .. table.concat(raw, " ") .. ")"
+end
+function DA_loreReport()
+  if DA_ach.loreDone or not DA_ach.lore then return end
+  local lib
+  for _, o in pairs(FindAllOf("Metrics_BF_Tuq_Analytics_Libs_C") or {}) do lib = o; break end
+  if not lib then
+    pcall(function() lib = StaticFindObject("/Game/_Code_Tuq/Analytics/Metrics_BF_Tuq_Analytics_Libs.Default__Metrics_BF_Tuq_Analytics_Libs_C") end)
+  end
+  if not DA_valid(lib) then lib = nil end
+  for _, c in pairs(FindAllOf("Tuq_Analytics_ECS_Metrics_UE") or {}) do
+    if DA_valid(c) and not c:GetFullName():find("Default__", 1, true) then DA_ach.metricsComp = c; break end
+  end
+  if not lib and not DA_ach.metricsComp then
+    DA_ach.loreTries = (DA_ach.loreTries or 0) + 1
+    if DA_ach.loreTries == 1 or DA_ach.loreTries % 10 == 0 then log("[lore] neither the metrics library nor the metrics component is loaded yet - trying again later") end
+    if DA_ach.loreTries >= 40 then DA_ach.loreDone = true; log("[lore] giving up: no way to read the counters found") end
+    return
+  end
+  log("[lore] reading counters via %s", DA_ach.metricsComp and ("component " .. DA_achName(DA_ach.metricsComp)) or "library")
+  local pc = firstLocalPC()
+  local who = {}
+  pcall(function() if DA_valid(pc.Pawn) then who[#who + 1] = { "hero", pc.Pawn } end end)
+  pcall(function() if DA_valid(pc.PlayerState) then who[#who + 1] = { "player state", pc.PlayerState } end end)
+  if DA_valid(pc) then who[#who + 1] = { "controller", pc } end
+  if #who == 0 then return end
+  DA_ach.loreDone = true
+  local f = io.open(DA_modDir .. "/lore_report.txt", "w")
+  local function w(line) if f then f:write(line .. "\n") end end
+  w("DATools lore check " .. os.date("%Y-%m-%d %H:%M") .. " (read-only)")
+  for _, wh in ipairs(who) do
+    local anyErr
+    local summary = {}
+    for ach, metrics in pairs(DA_ach.lore) do
+      local have, missing = 0, {}
+      for _, m in ipairs(metrics) do
+        local n, err = DA_loreCount(lib, m, wh[2], wh[2])
+        if n == nil then anyErr = anyErr or err; missing[#missing + 1] = DA_achName(m) .. " (?)"
+        elseif n >= 1 then have = have + 1
+        else missing[#missing + 1] = DA_achName(m):gsub("_LB_Tuq_Analytics$", "") end
+      end
+      summary[#summary + 1] = string.format("%s: %d of %d set", ach:gsub("_LB_Tuq_Gameplay_Achievement$", ""), have, #metrics)
+      w(string.format("\n[%s] %s: %d of %d lore counters set", wh[1], ach, have, #metrics))
+      for _, mname in ipairs(missing) do w("  still 0: " .. mname) end
+    end
+    log("[lore] counters read for this PC's %s: %s%s", wh[1], table.concat(summary, "; "), anyErr and (" - " .. anyErr) or "")
+  end
+  if f then f:close() end
+  log("[lore] full list written to lore_report.txt")
+  local ps
+  pcall(function() ps = pc.PlayerState end)
+  if LORE_JOURNAL and DA_valid(ps) then
+    local ok, err = pcall(DA_loreJournal, lib, ps)
+    if not ok then log("[lore] journal comparison failed: %s", tostring(err)) end
+  end
+end
+-- 30 Dec 02:10 (approved): compare the lore counters with the lore pieces the player actually holds (the
+-- journal is built from those pieces: each collected tablet/tome/relief is an item with a lore component).
+-- Writes lore_journal.txt: every collected piece, and for each counter that is still 0 whether the journal
+-- has that piece. LORE_SYNC (off until the matching is confirmed on a real save) then raises ONLY those
+-- counters to 1 - pieces the player really collected - after backing up the saves. Never touches a counter
+-- for a piece the player doesn't have. Host/solo, in camp, this PC's own player only.
+-- Rollback: LORE_JOURNAL = false / LORE_SYNC = false.
+LORE_JOURNAL = true
+LORE_SYNC = false
+function DA_loreNorm(n) return tostring(n):lower():gsub("_lb_tuq_analytics_metric$", ""):gsub("_lb_tuq_analytics$", ""):gsub("[^%w]", "") end
+function DA_loreJournal(lib, ps)
+  -- 1. the game's own label -> counter table, if it is loaded (exact mapping)
+  local exact = {}   -- metric object name -> piece label name
+  local nExact = 0
+  for _, da in pairs(FindAllOf("FTuq_Analytics_ECS_Metrics_CoreLabelToMetricInfo_DA") or {}) do
+    pcall(function()
+      da._CoreLabelsToMetrics:ForEach(function(k, v)
+        local key, val = k:get(), v:get()
+        local mn, kn = DA_achName(val), DA_achName(key)
+        if mn ~= "?" then exact[mn] = kn; nExact = nExact + 1 end
+      end)
+    end)
+  end
+  -- 2. the lore pieces this player holds
+  local pieceOf = {}
+  for _, pc2 in pairs(FindAllOf("Tuq_Gameplay_ECS_Item_Piece_UE") or {}) do
+    pcall(function()
+      local ow = pc2:GetOwner()
+      if DA_valid(ow) then pieceOf[ow:GetFullName()] = pc2 end
+    end)
+  end
+  local held, byOwner = {}, {}
+  for _, lc in pairs(FindAllOf("Tuq_Gameplay_ECS_Item_Piece_Lore_UE") or {}) do
+    pcall(function()
+      if lc:GetFullName():find("Default__", 1, true) then return end
+      local ow = lc:GetOwner()
+      local pc2 = DA_valid(ow) and pieceOf[ow:GetFullName()]
+      if not pc2 then return end
+      local idn = DA_achName(pc2._Params._ID)
+      local idx = -1
+      pcall(function() idx = pc2._Params._Ownership._ItemOwnerPlayerIndex end)
+      byOwner[idx] = (byOwner[idx] or 0) + 1
+      held[#held + 1] = { name = idn, norm = DA_loreNorm(idn), owner = idx }
+    end)
+  end
+  local owners = {}
+  for k, v in pairs(byOwner) do owners[#owners + 1] = string.format("player %s: %d", tostring(k), v) end
+  log("[lore] journal: %d lore pieces held (%s); the game's label table gave %d exact matches",
+    #held, table.concat(owners, ", "), nExact)
+  -- 3. compare every lore counter with the pieces held
+  local f = io.open(DA_modDir .. "/lore_journal.txt", "w")
+  local function w(line) if f then f:write(line .. "\n") end end
+  w("DATools lore journal check " .. os.date("%Y-%m-%d %H:%M"))
+  w(string.format("%d lore pieces held; %d exact label matches from the game", #held, nExact))
+  for _, h in ipairs(held) do w("  held: " .. h.name .. " (player " .. tostring(h.owner) .. ")") end
+  local toSync, matched, total = {}, 0, 0
+  for ach, metrics in pairs(DA_ach.lore) do
+    w("")
+    w(ach)
+    for _, m in ipairs(metrics) do
+      total = total + 1
+      local mn = DA_achName(m)
+      local n = DA_loreCount(lib, m, ps, ps)
+      local found, how
+      if exact[mn] then
+        for _, h in ipairs(held) do if h.name == exact[mn] then found, how = h.name, "exact" end end
+      end
+      if not found then
+        local mnorm = DA_loreNorm(mn)
+        for _, h in ipairs(held) do
+          if h.norm:find(mnorm, 1, true) or (#h.norm > 6 and mnorm:find(h.norm, 1, true)) then found, how = h.name, "name"; break end
+        end
+      end
+      if found then matched = matched + 1 end
+      local state
+      if n and n >= 1 then state = found and "ok" or "counter set, piece not found by name"
+      elseif found then state = "COUNTER MISSING - piece is in the journal"; toSync[#toSync + 1] = { m = m, name = mn }
+      else state = "not collected" end
+      w(string.format("  %-70s counter=%s journal=%s (%s)", mn:gsub("_LB_Tuq_Analytics$", ""), tostring(n), found and how or "no", state))
+    end
+  end
+  if f then f:close() end
+  log("[lore] journal vs counters: %d of %d counters matched to a held piece; %d counter(s) missing for pieces in the journal - lore_journal.txt",
+    matched, total, #toSync)
+  if #toSync == 0 then return end
+  if not LORE_SYNC then log("[lore] LORE_SYNC is off - not changing anything"); return end
+  if DA_isJoined() then log("[lore] joined PC - not changing counters here"); return end
+  local la = os.getenv("LOCALAPPDATA")
+  if not la then log("[lore] save folder not found - not changing anything without a backup"); return end
+  local dst = la .. "\\CotH\\Saved\\SaveGames_backup_" .. os.date("%Y%m%d_%H%M%S") .. "_beforeLoreSync"
+  local rc = DA_copyTree(la .. "\\CotH\\Saved\\SaveGames", dst)
+  log("[lore] backup -> %s (%s)", dst, tostring(rc))
+  if not (tostring(rc):find("ok", 1, true) or tostring(rc):find("robocopy", 1, true)) then
+    log("[lore] backup failed - not changing anything"); return
+  end
+  local comp = DA_ach.metricsComp
+  for _, t in ipairs(toSync) do
+    local ok, err = pcall(function()
+      comp:Request_SetMetric({ _Metric_LB = t.m, _Instigator = ps, _NewMetricValue = 1, _ShouldSendPayload = true }, ps)
+    end)
+    log("[lore] raised %s to 1 (the piece is in this player's journal): %s", t.name, ok and "ok" or tostring(err))
+  end
+end
+-- 30 Dec 01:25: run again on every return to camp (so a lore piece picked up in a mission shows), and log
+-- every counter the game raises (read-only hook on the metrics component; capped) - lore pieces, revives, etc.
+function DA_metricHooks()
+  if DA_ach.metricHooked then return end
+  DA_ach.metricHooked = true
+  DA_ach.metricLogs = 0
+  for _, fn in ipairs({ "Request_Increment", "Request_SetMetric" }) do
+    local ok, err = pcall(RegisterHook, "/Script/tuqAnalytics.Tuq_Analytics_ECS_Metrics_UE:" .. fn, function(ctx, req)
+      if not ACH_TRACE or DA_ach.metricLogs >= 400 then return end
+      DA_ach.metricLogs = DA_ach.metricLogs + 1
+      local m, who, v = "?", "?", "?"
+      pcall(function()
+        local r = req:get()
+        m = DA_achName(r._Metric_LB)
+        pcall(function() who = DA_achName(r._Instigator:Get()) end)
+        if who == "?" then pcall(function() who = DA_achName(r._Instigator) end) end
+        pcall(function() v = tostring(r._IncrementValue) end)
+        if v == "nil" or v == "?" then pcall(function() v = "set " .. tostring(r._NewMetricValue) end) end
+      end)
+      log("[metric] %s %s +%s for %s (mission state %s, %s)", fn == "Request_SetMetric" and "SET" or "ADD", m, v, who,
+        tostring(DA_missionStatus), DA_isJoined() and "joined PC" or "host/solo")
+    end)
+    log("[metric] watching %s -> %s", fn, ok and "on" or tostring(err))
+  end
+end
+if ACH_TRACE then ExecuteWithDelay(9500, function() ExecuteInGameThread(function() pcall(DA_metricHooks) end) end) end
+if LORE_CHECK then
+  LoopAsync(7000, function()
+    if not LORE_CHECK then return true end
+    if DA_missionStatus ~= 1 then DA_ach.loreDone = nil; DA_ach.loreTries = nil; return false end
+    if DA_ach.loreDone then return false end
+    ExecuteInGameThread(function()
+      if DA_missionStatus == 1 and DA_ach.lore then
+        local ok, err = pcall(DA_loreReport)
+        if not ok then DA_ach.loreDone = true; log("[lore] check failed: %s", tostring(err)) end
+      end
+    end)
+    return false
+  end)
+end

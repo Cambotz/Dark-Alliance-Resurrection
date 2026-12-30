@@ -2,6 +2,18 @@
 
 Versions are dates (`DATOOLS_VERSION` in `src/mod/Scripts/main.lua`). All PCs in a game need the same version.
 
+## 2027.01.01 - hosting fix
+
+- **Hosting never showed a code ("HOSTING ON YOUR NETWORK" forever) and nobody could join:** the game still
+  looked for its shut-down online servers when you pressed HOST, decided online play was unavailable and
+  refused to create a session. Our test PCs had extra Engine.ini settings from early development that the
+  installer never added. The installer (Windows and Steam Deck) now adds them: a `[NetManager]` block that points
+  the game's online-service lookups at this PC (nothing answers, which the game accepts), plus
+  `OSS.SteamInitServerOnClient=1` and `bInitServerOnClient=true`. The startup check shows SETUP INCOMPLETE if
+  they're missing. **Close the game and run the new installer on every PC and Deck.**
+- Lore achievements: a read-only check writes `lore_report.txt` (in the DATools folder) listing exactly which lore
+  pieces the game still counts as missing, and DATools logs every achievement counter the game raises.
+
 ## 2026.12.31 - setup check
 
 - **Hosting silently did nothing on a Steam Deck:** the game never created a session, so no code appeared. This
